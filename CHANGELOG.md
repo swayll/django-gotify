@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.0] - Unreleased
+
+### Added
+- Django 6.1 support, including the new `MAILERS` setting: `GotifyEmailBackend` can now be configured as a `MAILERS["default"]["BACKEND"]` with `base_url`, `app_token`, `client_token`, and `fail_silently` as `OPTIONS`.
+- Python 3.14 added to the CI test matrix.
+- Version-gated tests for mailers-based construction and the absence of the `fail_silently` deprecation warning on Django 6.1+.
+
+### Changed
+- `GotifyEmailBackend.__init__` no longer passes `fail_silently` to `BaseEmailBackend.__init__` (deprecated in Django 6.1); it is stored as a local `self.fail_silently` attribute instead. The `alias` kwarg is forwarded to `super().__init__()`.
+- `GotifyEmailBackend` resolves `base_url`/`app_token`/`client_token` defaults with the `is None` pattern (explicit empty strings no longer fall through to settings), matching `get_gotify_client()`.
+
 ## [0.3.0] - 2026-07-06
 
 ### Added

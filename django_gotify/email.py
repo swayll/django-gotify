@@ -16,12 +16,13 @@ class GotifyEmailBackend(BaseEmailBackend):
         client_token=None,
         **kwargs,
     ):
-        super().__init__(fail_silently=fail_silently, **kwargs)
+        super().__init__(**kwargs)
+        self.fail_silently = fail_silently
         self._lock = threading.RLock()
 
-        self.base_url = base_url or getattr(settings, "GOTIFY_URL", "")
-        self.app_token = app_token or getattr(settings, "GOTIFY_TOKEN", "")
-        self.client_token = client_token or getattr(settings, "GOTIFY_CLIENT", "")
+        self.base_url = getattr(settings, "GOTIFY_URL", "") if base_url is None else base_url
+        self.app_token = getattr(settings, "GOTIFY_TOKEN", "") if app_token is None else app_token
+        self.client_token = getattr(settings, "GOTIFY_CLIENT", "") if client_token is None else client_token
 
         self.gotify = get_gotify_client(
             base_url=self.base_url,

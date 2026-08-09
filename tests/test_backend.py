@@ -1,7 +1,10 @@
 import logging
+import warnings
 from io import StringIO
+from unittest import skipUnless
 from unittest.mock import patch
 
+import django
 from django.core.mail import EmailMessage, send_mail
 from django.core.management import call_command
 from django.test import TestCase
@@ -9,19 +12,36 @@ from django.test import TestCase
 from django_gotify import GotifyEmailBackend, GotifyLogHandler, check_connection, get_gotify_client
 from django_gotify.email import GotifyEmailBackend as _GotifyEmailBackend
 
+try:
+    from django.utils.deprecation import RemovedInDjango70Warning
+except ImportError:
+    RemovedInDjango70Warning = None
+
+HAS_MAILERS = hasattr(django.core.mail, "mailers")
+
 
 class GotifyBackendTest(TestCase):
     @patch("django_gotify.utils.Gotify")
     def test_send_email_calls_gotify(self, MockGotify):
         mock_instance = MockGotify.return_value
 
-        send_mail(
-            "Test Subject",
-            "Test Body",
-            "from@example.com",
-            ["to@example.com"],
-            connection=GotifyEmailBackend(),
-        )
+        if HAS_MAILERS:
+            with self.settings(MAILERS={"default": {"BACKEND": "django_gotify.GotifyEmailBackend"}}):
+                send_mail(
+                    "Test Subject",
+                    "Test Body",
+                    "from@example.com",
+                    ["to@example.com"],
+                    using="default",
+                )
+        else:
+            send_mail(
+                "Test Subject",
+                "Test Body",
+                "from@example.com",
+                ["to@example.com"],
+                connection=GotifyEmailBackend(),
+            )
 
         mock_instance.create_message.assert_called_once_with(
             message="Test Body", title="Test Subject", priority=None, extras=None
@@ -38,8 +58,12 @@ class GotifyBackendTest(TestCase):
             ["to@example.com"],
             headers={"X-Gotify-Priority": "7", "X-Gotify-Markdown": "true"},
         )
-        msg.connection = GotifyEmailBackend()
-        msg.send()
+        if HAS_MAILERS:
+            with self.settings(MAILERS={"default": {"BACKEND": "django_gotify.GotifyEmailBackend"}}):
+                msg.send(using="default")
+        else:
+            msg.connection = GotifyEmailBackend()
+            msg.send()
 
         mock_instance.create_message.assert_called_once_with(
             message="**Bold** message",
@@ -94,8 +118,12 @@ class GotifyBackendTest(TestCase):
             to=["test@example.com"],
             headers={"X-Gotify-Priority": "not_a_number"},
         )
-        msg.connection = GotifyEmailBackend()
-        msg.send()
+        if HAS_MAILERS:
+            with self.settings(MAILERS={"default": {"BACKEND": "django_gotify.GotifyEmailBackend"}}):
+                msg.send(using="default")
+        else:
+            msg.connection = GotifyEmailBackend()
+            msg.send()
 
         mock_instance.create_message.assert_called_once_with(
             message="Body", title="Subject", priority=None, extras=None
@@ -242,3 +270,39 @@ class CheckGotifyCommandTest(TestCase):
         self.assertEqual(cm.exception.code, 1)
         out.seek(0)
         self.assertIn("Failed to connect", out.getvalue())
+
+
+@skipUnless(HAS_MAILERS, "requires Django 6.1+")
+class MailersCompatTest(TestCase):
+    @patch("django_gotify.utils.Gotify")
+    def test_mailers_construction(self, MockGotify):
+        from django.core.mail import mailers
+
+        with self.settings(
+            MAILERS={
+                "default": {
+                    "BACKEND": "django_gotify.GotifyEmailBackend",
+                    "OPTIONS": {
+                        "base_url": "http://mailers.example.com",
+                        "app_token": "mailer-token",
+                    },
+                }
+            }
+        ):
+            backend = mailers["default"]
+
+        self.assertEqual(backend.base_url, "http://mailers.example.com")
+        self.assertEqual(backend.app_token, "mailer-token")
+        self.assertEqual(backend.alias, "default")
+        MockGotify.assert_called_once_with(
+            base_url="http://mailers.example.com",
+            app_token="mailer-token",
+            client_token="",
+        )
+
+    @patch("django_gotify.utils.Gotify")
+    def test_no_fail_silently_deprecation(self, MockGotify):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", RemovedInDjango70Warning)
+            backend = _GotifyEmailBackend(fail_silently=True)
+            self.assertTrue(backend.fail_silently)

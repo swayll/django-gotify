@@ -48,6 +48,25 @@ To route all outgoing Django emails to Gotify, update your email backend in `set
 EMAIL_BACKEND = 'django_gotify.GotifyEmailBackend'
 ```
 
+On Django 6.1+ the `EMAIL_*` settings are deprecated in favor of the new `MAILERS` setting. The same configuration with `MAILERS` looks like:
+
+```python
+MAILERS = {
+    'default': {
+        'BACKEND': 'django_gotify.GotifyEmailBackend',
+        'OPTIONS': {
+            # Optional — fall back to the GOTIFY_* settings when omitted.
+            'base_url': 'http://127.0.0.1:6543',
+            'app_token': 'your_app_token',
+            'client_token': 'your_client_token',  # optional
+            'fail_silently': False,               # optional
+        },
+    },
+}
+```
+
+`OPTIONS` entries take precedence over the `GOTIFY_URL`, `GOTIFY_TOKEN`, and `GOTIFY_CLIENT` settings. On Django < 6.1 the `MAILERS` setting is ignored and the classic `EMAIL_BACKEND` + `GOTIFY_*` configuration is used.
+
 Now, anytime you use Django's `send_mail()`, it will appear as a push notification:
 
 ```python
