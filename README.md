@@ -17,6 +17,7 @@
 * **Thread-Safe**: Safely processes and sends multiple messages concurrently.
 * **Fail Silently Support**: Respects Django's `fail_silently` flag to prevent notification errors from crashing your application.
 * **Markdown Support**: Send formatted messages via `X-Gotify-Markdown` header or `markdown` content subtype.
+* **SBOM Included**: Every published wheel ships an embedded CycloneDX SBOM (PEP 770), so scanners and installers can inspect its dependencies and build provenance.
 
 ## Installation
 
@@ -25,6 +26,8 @@ Install via pip:
 ```bash
 pip install django-gotify
 ```
+
+**Requires:** Python 3.9+ and Django 4.2+. (Embedding the SBOM when building from source needs Python **3.11+**; on older Pythons source installs and builds still work, without the SBOM — see [Development setup](#development-setup).)
 
 *(Note: You only need to add `'django_gotify'` to `INSTALLED_APPS` temporarily to use the `check_gotify` management command. For normal backend/handler usage it is not required.)*
 
@@ -181,6 +184,8 @@ pip install -e .
 pip install -r requirements.txt
 pre-commit install
 ```
+
+> **Note:** Embedding the SBOM requires Python **3.11+** at build time — `python-sbom`, which embeds the SBOM into the wheel, needs it. On Python 3.9/3.10 an environment marker in `[build-system].requires` makes pip skip `python-sbom`, so the package still installs and builds from source — just without the SBOM. Runtime support is unchanged (Python 3.9+).
 
 ### Running checks
 
